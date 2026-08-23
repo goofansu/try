@@ -60,13 +60,15 @@ in
           dest="$(mktemp)" || return $?
           TRY_FD=3 ${try} "$@" 3>"$dest"
           code=$?
-          dir="$(cat "$dest" 2>/dev/null)"
-          rm -f "$dest"
+          # `read` is a builtin, so this forks nothing, unlike `cat`.
+          IFS= read -r dir <"$dest" 2>/dev/null || :
+          command rm -f "$dest"
           if [ "$code" -ne 0 ]; then
             return "$code"
           fi
           if [ -n "$dir" ] && [ -d "$dir" ]; then
-            cd "$dir" || return $?
+            # `builtin cd` reaches past a user-redefined cd, such as zoxide's.
+            builtin cd -- "$dir" || return $?
           fi
           return 0
         }
@@ -82,13 +84,15 @@ in
             set -l dest (mktemp)
             env TRY_FD=3 ${try} $argv 3>$dest
             set -l code $status
-            set -l dir (cat $dest 2>/dev/null)
-            rm -f $dest
+            # `string` is a builtin, so this forks nothing, unlike `cat`.
+            set -l dir (string trim <$dest)
+            command rm -f $dest
             if test $code -ne 0
                 return $code
             end
             if test -n "$dir" -a -d "$dir"
-                cd $dir
+                # `builtin cd` reaches past a user-redefined cd, such as zoxide's.
+                builtin cd -- "$dir"
             end
             return 0
           '';

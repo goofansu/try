@@ -27,13 +27,18 @@ function try --description "Find, create and jump into projects"
     set -l dest (mktemp)
     env TRY_FD=3 $bin $argv 3>$dest
     set -l code $status
-    set -l dir (cat $dest 2>/dev/null)
-    rm -f $dest
+    # `string` is a builtin, so reading the destination forks nothing. `cat`
+    # would, and the fork is what fails when the directory this shell stands in
+    # has been removed underneath it.
+    set -l dir (string trim <$dest)
+    command rm -f $dest
     if test $code -ne 0
         return $code
     end
     if test -n "$dir" -a -d "$dir"
-        cd $dir
+        # `builtin cd` reaches past a user-redefined cd. The zoxide fish plugin
+        # replaces cd with a query function that mishandles the `--` separator.
+        builtin cd -- "$dir"
     end
     return 0
 end
@@ -46,13 +51,18 @@ try() {
   dest="$(mktemp)" || return $?
   TRY_FD=3 command try "$@" 3>"$dest"
   code=$?
-  dir="$(cat "$dest" 2>/dev/null)"
-  rm -f "$dest"
+  # `read` is a builtin, so reading the destination forks nothing. `cat` would,
+  # and the fork is what fails when the directory this shell stands in has been
+  # removed underneath it.
+  IFS= read -r dir <"$dest" 2>/dev/null || :
+  command rm -f "$dest"
   if [ "$code" -ne 0 ]; then
     return "$code"
   fi
   if [ -n "$dir" ] && [ -d "$dir" ]; then
-    cd "$dir" || return $?
+    # `builtin cd` reaches past a user-redefined cd, such as the query function
+    # zoxide installs. Only bash and zsh are sent this, and both have it.
+    builtin cd -- "$dir" || return $?
   fi
   return 0
 }
@@ -154,6 +164,18 @@ mod tests {
             assert!(script.contains("3>"), "{script}");
             assert!(script.contains("cd "), "{script}");
         }
+    }
+
+    /// Both habits are invisible when they work and easy to lose in an edit,
+    /// so they are pinned here: reach past a user-redefined `cd`, and read the
+    /// destination with a builtin rather than forking `cat`.
+    #[test]
+    fn both_shell_functions_cd_defensively_without_forking() {
+        for script in [FISH_INIT, POSIX_INIT] {
+            assert!(script.contains("builtin cd -- "), "{script}");
+        }
+        assert!(FISH_INIT.contains("(string trim <$dest)"), "{FISH_INIT}");
+        assert!(POSIX_INIT.contains(r#"read -r dir <"$dest""#), "{POSIX_INIT}");
     }
 
     /// Each function shadows the binary it calls, so it has to reach past
