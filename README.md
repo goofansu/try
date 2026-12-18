@@ -16,34 +16,23 @@ Add `try` to your `flake.nix`:
 inputs.try.url = "github:goofansu/try";
 ```
 
-With the `try` input in scope, import its Home Manager module and enable it:
+With the `try` input in scope, add the package to your Home Manager configuration:
 
 ```nix
-imports = [ try.homeModules.default ];
-
-programs.try = {
-  enable = true;
-  # enableBashIntegration = false;  # defaults to home.shell.enableBashIntegration
-  # enableFishIntegration = false;  # defaults to home.shell.enableFishIntegration
-  # enableZshIntegration = false;   # defaults to home.shell.enableZshIntegration
-};
+home.packages = [ try.packages.${pkgs.stdenv.hostPlatform.system}.default ];
 ```
 
-The module installs the package and defines the `try` function itself, so there
-is no need to eval `try --init` as well. It refers to the binary by its store
-path rather than looking it up on `PATH`.
+To let `try` change your shell's working directory, add the matching line to
+your shell configuration:
 
-The module does not set `TRY_PATH`. To use a root other than `~/try`, export it
-from your shell — `home.sessionVariables` reaches only shells started after the
-generation is activated, so a long-running terminal or multiplexer keeps the old
-value until it restarts.
+- Fish (`~/.config/fish/config.fish`): `try --init fish | source`
+- Bash (`~/.bashrc`): `eval "$(try --init bash)"`
+- Zsh (`~/.zshrc`): `eval "$(try --init zsh)"`
+
+Set `TRY_PATH` to use a project root other than `~/try`.
 
 Other outputs: `packages.<system>.try`, `overlays.default`, and a `devShell`
 with the Rust toolchain.
-
-`programs.try.package` has no default, because nixpkgs already has an unrelated
-package named `try`. The module above sets it for you; importing
-`modules/home-manager.nix` on its own means setting it yourself.
 
 ## Usage
 
