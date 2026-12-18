@@ -10,17 +10,13 @@ nix run github:goofansu/try -- --help
 
 ## Install via Nix
 
-Add the flake as an input:
+Add `try` to your `flake.nix`:
 
 ```nix
-# flake.nix
-inputs.try = {
-  url = "github:goofansu/try";
-  inputs.nixpkgs.follows = "nixpkgs";
-};
+inputs.try.url = "github:goofansu/try";
 ```
 
-Import the Home Manager module and enable it:
+With the `try` input in scope, import its Home Manager module and enable it:
 
 ```nix
 imports = [ try.homeModules.default ];
