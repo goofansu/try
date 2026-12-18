@@ -1,0 +1,47 @@
+name: Publish Apple Silicon binary
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag (for backfills)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    if: >-
+      github.repository_owner == 'goofansu' &&
+      (github.event_name == 'release' || github.ref == 'refs/heads/main')
+    runs-on: macos-15
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      ASSET: try-aarch64-apple-darwin
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+      - name: Build and check the release binary
+        run: |
+          test "$(uname -m)" = arm64
+          cargo build --release --locked --target aarch64-apple-darwin
+          cp target/aarch64-apple-darwin/release/try "$ASSET"
+          test "$(./"$ASSET" --version)" = "try ${TAG#v}"
+          deps=$(otool -L "$ASSET")
+          if grep -q /nix/store/ <<<"$deps"; then
+            echo "Unexpected Nix dependency"
+            exit 1
+          fi
+          shasum -a 256 "$ASSET" > "$ASSET.sha256"
+      - name: Attach binary and checksum without overwriting existing files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" "$ASSET" "$ASSET.sha256"
