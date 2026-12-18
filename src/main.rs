@@ -39,7 +39,18 @@ Examples:
   try ./                                        worktree goofansu/try as try
   try ../                                       the same, from goofansu/try/src
   try patch ./                                  the same worktree, named patch
-  try --init fish                               print the fish function to eval";
+  try --init fish                               print the Fish function to source
+
+Project names:
+  Remote names include the owner so forks don't collide. A trailing .git is
+  dropped: a local bare repository at thing.git becomes thing.
+
+  An explicit name overrides the derived name. Whitespace, slashes, backslashes
+  and colons become dashes. Repeated dashes collapse to one, and leading and
+  trailing dashes and dots are removed.
+
+  Quote names with spaces: try \"my cool idea\" creates my-cool-idea.
+  Two unquoted words are read as a name and a source, so try my idea fails.";
 
 #[derive(Parser)]
 #[command(
@@ -53,7 +64,7 @@ struct Cli {
     #[arg(long)]
     path: bool,
 
-    /// Print the shell function to eval, for fish, bash or zsh
+    /// Print the Fish function to source
     #[arg(long, value_name = "SHELL")]
     init: Option<String>,
 

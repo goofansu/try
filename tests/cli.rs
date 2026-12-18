@@ -148,40 +148,47 @@ fn the_root_defaults_to_try_under_home() {
     let world = World::new("default-root");
     let run = world.command(&["--path"]).output();
     run.ok();
-    assert_eq!(
-        run.out_line(),
-        world.home.join("try").display().to_string()
-    );
+    assert_eq!(run.out_line(), world.home.join("try").display().to_string());
     assert!(!world.home.join("try").exists());
 }
 
 #[test]
-fn init_prints_a_shell_function() {
-    let world = World::new("init");
-
-    let fish = world.run(&["--init", "fish"]);
-    fish.ok();
-    assert!(fish.out().contains("function try"), "{}", fish.out());
-
-    for shell in ["bash", "zsh"] {
-        let run = world.run(&["--init", shell]);
-        run.ok();
-        assert!(run.out().contains("try() {"), "{}", run.out());
-        assert!(
-            run.out().contains(&format!("try --init {shell}")),
-            "{}",
-            run.out()
-        );
-    }
+fn fish_function_enters_the_project_even_with_a_custom_cd() {
+    let world = World::new("fish");
+    let bin = Path::new(env!("CARGO_BIN_EXE_try")).parent().unwrap();
+    let mut paths = vec![bin.to_path_buf()];
+    paths.extend(std::env::split_paths(&std::env::var_os("PATH").unwrap()));
+    let run = Run(Command::new("fish")
+        .args([
+            "--no-config",
+            "-c",
+            r#"
+            try --init fish | source
+            function cd; return 1; end
+            try "my cool idea"; and pwd -P
+        "#,
+        ])
+        .env("PATH", std::env::join_paths(paths).unwrap())
+        .env("HOME", world.home.path())
+        .env("TRY_PATH", world.root())
+        .output()
+        .expect("cannot run Fish"));
+    run.ok();
+    assert_eq!(
+        Path::new(run.out().trim()),
+        world.root().join("my-cool-idea")
+    );
 }
 
 #[test]
-fn init_refuses_a_shell_it_cannot_write() {
+fn init_refuses_other_shells() {
     let world = World::new("init-bad");
-    let run = world.run(&["--init", "nushell"]);
-    run.failed();
-    assert!(run.err().starts_with("try: "), "{}", run.err());
-    assert!(run.err().contains("fish, bash, zsh"), "{}", run.err());
+    for shell in ["bash", "zsh", "nushell"] {
+        let run = world.run(&["--init", shell]);
+        run.failed();
+        assert!(run.err().contains("fish"), "{}", run.err());
+        assert!(run.out().is_empty());
+    }
 }
 
 #[test]
@@ -303,7 +310,11 @@ fn the_path_is_reported_on_the_named_descriptor() {
         .output()
         .expect("cannot run the shell");
 
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     assert_eq!(String::from_utf8_lossy(&out.stdout), "");
     assert_eq!(
         fs::read_to_string(&dest).unwrap().trim_end(),
@@ -337,9 +348,7 @@ fn a_typed_name_wins_over_the_one_the_source_implies() {
     let target = world.home.join("scratch");
     fs::create_dir_all(&target).unwrap();
 
-    world
-        .run(&["patch", target.to_str().unwrap()])
-        .ok();
+    world.run(&["patch", target.to_str().unwrap()]).ok();
     assert!(world.root().join("patch").exists());
     assert!(!world.root().join("scratch").exists());
 }

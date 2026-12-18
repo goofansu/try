@@ -17,14 +17,7 @@ env:
 
 jobs:
   test:
-    # try is a unix tool that shells out to git, and the picker and the
-    # descriptor protocol are both platform-sensitive, so both platforms run.
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-15
 
     steps:
       - uses: actions/checkout@v5
@@ -37,6 +30,9 @@ jobs:
 
       - name: Clippy
         run: cargo clippy --all-targets --locked -- -D warnings
+
+      - name: Install Fish
+        run: brew install fish
 
       - name: Test
         run: cargo test --locked

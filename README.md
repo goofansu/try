@@ -2,66 +2,28 @@
 
 Find, create and jump into project directories. Inspired by [tobi/try](https://github.com/tobi/try).
 
-## Run via Nix
+Supported environment: Fish on Apple Silicon macOS (`aarch64-darwin`).
+
+## Development
 
 ```sh
-nix run github:goofansu/try -- --help
+nix develop
+just ci
+cargo build --release --locked
+./target/release/try --help
 ```
 
-## Install via Nix
+## Fish setup
 
-Add `try` to your `flake.nix`:
+With `try` on your `PATH`, add this to `~/.config/fish/config.fish`:
 
-```nix
-inputs.try.url = "github:goofansu/try";
+```fish
+try --init fish | source
 ```
-
-With the `try` input in scope, add the package to your Home Manager configuration:
-
-```nix
-home.packages = [ try.packages.${pkgs.stdenv.hostPlatform.system}.default ];
-```
-
-To let `try` change your shell's working directory, add the matching line to
-your shell configuration:
-
-- Fish (`~/.config/fish/config.fish`): `try --init fish | source`
-- Bash (`~/.bashrc`): `eval "$(try --init bash)"`
-- Zsh (`~/.zshrc`): `eval "$(try --init zsh)"`
 
 Set `TRY_PATH` to use a project root other than `~/try`.
 
-Other outputs: `packages.<system>.try`, `overlays.default`, and a `devShell`
-with the Rust toolchain.
-
-## Usage
-
-```
-$ try --help
-Find, create and jump into project directories.
-
-Usage: try [OPTIONS] [NAME|SOURCE]...
-
-Arguments:
-  [NAME|SOURCE]...  A project name, a source, or a name followed by a source
-
-Options:
-      --path          Print the project root and exit
-      --init <SHELL>  Print the shell function to eval, for fish, bash or zsh
-  -h, --help          Print help
-  -V, --version       Print version
-
-Examples:
-  try                                           browse every project
-  try notes                                     enter <root>/notes
-  try https://github.com/goofansu/try.git       clone it as goofansu-try
-  try git@github.com:goofansu/try.git           the same, over ssh
-  try https://github.com/goofansu/try/pull/123  clone it as goofansu-try-pr-123
-  try ./                                        worktree goofansu/try as try
-  try ../                                       the same, from goofansu/try/src
-  try patch ./                                  the same worktree, named patch
-  try --init fish                               print the fish function to eval
-```
+Run `try --help` for examples and project naming rules.
 
 ## Derived names
 
@@ -75,14 +37,3 @@ When you do not give a name, one is derived from the source.
 | `https://<host>/<group>/<repo>/-/merge_requests/<number>` | `<group>-<repo>-mr-<number>` |
 | a path inside a repository | the repository root's directory name |
 | any other path | the last component of the path |
-
-The owner is included so that two people's forks of the same project do not
-collide. A `.git` suffix is dropped, so a bare repository at `thing.git`
-becomes the project `thing`.
-
-A name you type always wins, and it is cleaned before use: whitespace, slashes,
-backslashes and colons become dashes, runs of dashes collapse, and leading or
-trailing dashes and dots are dropped. Quote a name with spaces —
-`try "my cool idea"` gives `my-cool-idea`. Two bare words are read as a
-name and a source, so an unquoted multi-word name is an error rather than a
-surprise.
