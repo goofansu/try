@@ -1,16 +1,8 @@
 name: Cache default CLI for Apple Silicon
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "src/**"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "flake.nix"
-      - "flake.lock"
-      - "package.nix"
-      - ".github/workflows/cachix.yml"
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -18,7 +10,10 @@ permissions:
 
 jobs:
   publish:
-    if: github.ref == 'refs/heads/main' && github.repository_owner == 'goofansu'
+    if: >-
+      github.repository_owner == 'goofansu' &&
+      (github.event_name == 'release' ||
+       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
     runs-on: macos-15
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
