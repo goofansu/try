@@ -3,6 +3,14 @@ name: Cache default CLI for Apple Silicon
 on:
   push:
     branches: [main]
+    paths:
+      - "src/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "flake.nix"
+      - "flake.lock"
+      - "package.nix"
+      - ".github/workflows/cachix.yml"
   workflow_dispatch:
 
 permissions:
